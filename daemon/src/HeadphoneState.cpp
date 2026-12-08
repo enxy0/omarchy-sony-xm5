@@ -228,19 +228,29 @@ bool applyT1(std::span<const uint8_t> p, HeadphoneState& s, InboundEvents& ev) {
         return true;
     }
     case 0x57: case 0x59: { // EQEBB_RET_PARAM / EQEBB_NTFY_PARAM
-        if (type != 0x00) return false;
+        if (type != s.eqType()) return false;
         uint8_t preset = r.u8();
         uint8_t steps = r.u8();
         std::vector<uint8_t> values;
         for (uint8_t i = 0; i < steps && r.ok(); ++i) values.push_back(r.u8());
         if (!r.ok()) return false;
+        if (type == kXm6EqType && steps != 0 &&
+            (steps != kXm6EqBands || std::ranges::any_of(values, [](uint8_t value) {
+                return value > 2 * kXm6EqMaxGain;
+            }))) return false;
         s.eqPresetIdValue = preset;
-        if (steps == 6) {
+        if (type == kXm6EqType && steps == kXm6EqBands) {
+            std::vector<int> bands;
+            for (uint8_t value : values) bands.push_back(static_cast<int>(value) - kXm6EqMaxGain);
             s.eqCustomSeen = true;
-            s.clearBass = std::clamp(static_cast<int>(values[0]) - 10, -10, 10);
-            std::array<int, 5> bands{};
-            for (size_t i = 0; i < 5; ++i) bands[i] = std::clamp(static_cast<int>(values[i + 1]) - 10, -10, 10);
-            s.eqCustomBands = bands;
+            s.eqCustomBands = std::move(bands);
+        } else if (type == 0x00 && steps == 6) {
+            auto gain = [](uint8_t value) { return std::clamp(static_cast<int>(value) - 10, -10, 10); };
+            s.eqCustomSeen = true;
+            s.clearBass = gain(values[0]);
+            std::vector<int> bands;
+            for (size_t i = 1; i < values.size(); ++i) bands.push_back(gain(values[i]));
+            s.eqCustomBands = std::move(bands);
         }
         return true;
     }
@@ -590,16 +600,18 @@ std::string_view HeadphoneState::model() const {
     if (modelName) {
         if (equalsIgnoreCase(*modelName, kModelWh)) return kModelWh;
         if (equalsIgnoreCase(*modelName, kModelWf)) return kModelWf;
+        if (equalsIgnoreCase(*modelName, kModelWhXm6)) return kModelWhXm6;
         return kModelOther;
     }
     if (containsIgnoreCase(bluezName, kModelWh)) return kModelWh;
     if (containsIgnoreCase(bluezName, kModelWf)) return kModelWf;
+    if (containsIgnoreCase(bluezName, kModelWhXm6)) return kModelWhXm6;
     return kModelOther;
 }
 
 std::string_view HeadphoneState::kind() const {
     const auto m = model();
-    if (m == kModelWh) return "headphones";
+    if (m == kModelWh || m == kModelWhXm6) return "headphones";
     if (m == kModelWf) return "earbuds";
     return (supported && supported->battery_lr) ? "earbuds" : "headphones";
 }
@@ -609,6 +621,7 @@ std::string HeadphoneState::displayName() const {
     const auto m = model();
     if (m == kModelWh) return "WH-1000XM5";
     if (m == kModelWf) return "WF-1000XM5";
+    if (m == kModelWhXm6) return "WH-1000XM6";
     return "Sony headset";
 }
 
@@ -643,7 +656,10 @@ std::optional<int> HeadphoneState::ambientLevelValue() const {
 
 std::optional<bool> HeadphoneState::batteryCharging() const { return chargingFromRaw(batteryChargingRaw); }
 
+uint8_t HeadphoneState::eqType() const { return model() == kModelWhXm6 ? kXm6EqType : 0x00; }
+
 std::optional<std::vector<std::string>> HeadphoneState::eqPresetNames() const {
+    if (eqType() == kXm6EqType) return std::vector<std::string>{"off", "heavy", "clear", "hard", "soft", "custom"};
     if (!eqCapability) return std::nullopt;
     std::vector<std::string> names;
     for (const auto& preset : eqCapability->presets) {
@@ -860,7 +876,7 @@ Supported deriveSupported(const HeadphoneState& s) {
     out.battery_lr = t1(fn1::LR_BATTERY_LEVEL_WITH_THRESHOLD) || t1(fn1::LEFT_RIGHT_BATTERY_LEVEL_INDICATOR);
     out.battery_case = t1(fn1::CRADLE_BATTERY_LEVEL_WITH_THRESHOLD) || t1(fn1::CRADLE_BATTERY_LEVEL_INDICATOR);
     out.noise_control = t1(fn1::NC_ASM_DUAL) || t1(fn1::NC_ASM_NOISE_ADAPTATION) || t1(fn1::NC_ASM_AUTO);
-    out.eq_preset = t1(fn1::PRESET_EQ);
+    out.eq_preset = s.eqType() == kXm6EqType ? t1(fn1::PRESET_EQ_AND_ERRORCODE) : t1(fn1::PRESET_EQ);
     out.eq_custom = out.eq_preset &&
         ((s.eqCapability && (s.eqCapability->bands == 5 || s.eqCapability->bands == 6)) || s.eqCustomSeen);
     out.dsee = t1(fn1::UPSCALING_AUTO_OFF);
@@ -929,7 +945,7 @@ void writeStringArray(json::Writer& w, const std::optional<std::vector<std::stri
     w.endArray();
 }
 
-void writeIntArray(json::Writer& w, const std::optional<std::array<int, 5>>& values) {
+void writeIntArray(json::Writer& w, const std::optional<std::vector<int>>& values) {
     if (!values) { w.null(); return; }
     w.beginArray();
     for (int v : *values) w.value(v);

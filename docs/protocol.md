@@ -1365,3 +1365,22 @@ each switch, without a reconnect.
 
 Not tested here: the NC/AMB button function on models with an assignable
 button, and the paired device actions (disconnect, unpair).
+
+## 11. WH-1000XM6
+
+Firmware 3.0.0 advertises the same MDR control service and accepts the existing
+RFCOMM transport. It advertises T1 function `57` for its equalizer and answers
+subtype `04`. A value reply or notification (`57 04` or `59 04`) carries the
+preset, band count, and gain bytes. The full curve has ten values stored with an
+offset of 6. Firmware 3.0.0 returned `57 04 31 0A 06 06 06 06 06 06 06 08 08 09`
+for the Clear preset after `56 04`.
+
+A preset write is `58 04 <preset> 00`. A custom curve write is
+`58 04 A0 0A <ten gain bytes>`. The daemon reads back the preset and curve
+after each write. On firmware 3.0.0 a custom band change was read back and the
+original curve and preset were restored.
+
+The equalizer subtype and ten-band layout were cross-checked against
+[aecca and contributors' Sound Connect](https://github.com/aecca/sound-connect/blob/v0.5.1/crates/core/src/drivers/sony/command.rs)
+(MIT). Preset IDs and the wire gain offset were cross-checked against
+[gabamnml's Sony Headphones for Omarchy](https://github.com/gabamnml/omarchy-sony-headphones/blob/v0.3.0/bin/sony-headphones).

@@ -686,6 +686,27 @@ const WF = "AC:80:0A:65:43:21";
 const v3 = (name) => Model.parseStatus(fixture(name));
 const rawFixture = (name) => JSON.parse(fixture(name));
 
+suite("WH-1000XM6 equalizer", () => {
+  const data = rawFixture("status_v3_wh.json");
+  const entry = data.headsets[0];
+  Object.assign(entry, {
+    model: "wh-1000xm6", device_name: "WH-1000XM6", model_name: "WH-1000XM6",
+    eq_preset: "clear", eq_presets: ["off", "heavy", "clear", "hard", "soft", "custom"],
+    eq_custom_bands: [0, 0, 0, 0, 0, 0, 0, 2, 2, 3], clear_bass: null
+  });
+  const s = parse(data);
+  check("Model, preset and Clear Bass", [s.model, s.eqPreset, s.clearBass], ["wh-1000xm6", "clear", null]);
+  const rows = Model.cursorSections(s, { customEq: true }).find(row => row.id === "eqBands");
+  check("All ten bands have cursor positions", rows?.count, 10);
+  check("No extra Clear Bass row", Model.eqBandLabels(s).slice(-2), ["8 kHz", "16 kHz"]);
+  const cmd = Model.buildCommand("eqBand", { index: 9, level: -6 }, s);
+  check("Editing a band sends the ten-band command", cmd.args,
+    ["--headset", WH, "eq", "bands", "0", "0", "0", "0", "0", "0", "0", "2", "2", "-6"]);
+  check("Out of range error", Model.buildCommand("eqBand", { index: 9, level: 7 }, s).error, "Value out of range");
+  entry.eq_custom_bands = [0, 0, 0, 0, 0];
+  check("Partial data cannot enable band writes", Model.targetState(parse(data), "eqBands"), "disabled");
+});
+
 suite("Suite 26: v3 WH-1000XM5 Fixture", () => {
   const s = v3("status_v3_wh.json");
   check("ok, connected, schema 3", [s.ok, s.connected, s.schemaVersion], [true, true, 3]);

@@ -599,7 +599,7 @@ TEST(WfFallbackUsesTheEarbudList) {
 TEST(OtherModelFallbackIsEmpty) {
     auto profile = FakeHeadsetProfile::minimal();
     profile.answerSupportFunction = false;
-    profile.modelName = "WH-1000XM6";
+    profile.modelName = "WH-1000XM4";
     Harness h(profile);
     h.connect("Some headset");
     h.advance(2000);
@@ -1286,6 +1286,8 @@ TEST(ListChecksUseHeadsetOptions) {
     h.connect();
     h.advance(200);
     CHECK_EQ(h.run("eq user1"), std::string("ERR unsupported eq_preset user1"));
+    CHECK_EQ(h.run("eq heavy"), std::string("ERR unsupported eq_preset heavy"));
+    CHECK_EQ(h.run("eq bands 0 0 0 0 0 0 0 0 0 0"), std::string("ERR unsupported eq_custom bands"));
     CHECK_EQ(h.run("button-function voice_recognition"),
              std::string("ERR unsupported button_function voice_recognition"));
     CHECK_EQ(h.run("button-function none"), std::string("ERR unsupported button_function none"));

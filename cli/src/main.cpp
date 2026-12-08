@@ -34,6 +34,7 @@ void print_usage(std::ostream& os) {
                       cmd::Verb::TouchPanel, cmd::Verb::QuickAccess, cmd::Verb::TouchFunction,
                       cmd::Verb::Sidetone}) {
         os << "  " << cmd::usage(verb) << "\n";
+        if (verb == cmd::Verb::EqCustom) os << "  eq bands <10 gains, each -6..6> (WH-1000XM6)\n";
     }
     os << "\nOptions:\n"
        << "  -s, --socket <path>  Override socket path\n"

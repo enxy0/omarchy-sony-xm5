@@ -340,12 +340,12 @@ TEST(EqParsesCapabilityStatusAndValues) {
     CHECK(apply1(B({0x57, 0x00, 0xA0, 0x06, 0x14, 0x0B, 0x0A, 0x0D, 0x09, 0x0C}), s));
     CHECK_EQ(eqPresetName(*s.eqPresetIdValue), std::string("custom"));
     CHECK_EQ(s.clearBass, std::optional<int>(10));
-    CHECK((s.eqCustomBands == std::optional<std::array<int, 5>>(std::array<int, 5>{1, 0, 3, -1, 2})));
+    CHECK((s.eqCustomBands == std::optional<std::vector<int>>({1, 0, 3, -1, 2})));
 
     CHECK(apply1(B({0x59, 0x00, 0x10, 0x06, 0x0B, 0x0C, 0x0A, 0x09, 0x0A, 0x0E}), s));
     CHECK_EQ(eqPresetName(*s.eqPresetIdValue), std::string("bright"));
     CHECK_EQ(s.clearBass, std::optional<int>(1));
-    CHECK((s.eqCustomBands == std::optional<std::array<int, 5>>(std::array<int, 5>{2, 0, -1, 0, 4})));
+    CHECK((s.eqCustomBands == std::optional<std::vector<int>>({2, 0, -1, 0, 4})));
 
     CHECK(apply1(B({0x59, 0x00, 0xA2, 0x00}), s));
     CHECK_EQ(s.clearBass, std::optional<int>(1));
@@ -353,6 +353,27 @@ TEST(EqParsesCapabilityStatusAndValues) {
     CHECK(apply1(B({0x59, 0x00, 0x42, 0x00}), s));
     CHECK_EQ(eqPresetName(*s.eqPresetIdValue), std::string("unknown"));
     CHECK(!apply1(B({0x57, 0x00, 0xA0, 0x06, 0x14}), s));
+}
+
+TEST(Xm6EqualizerUsesTenBandsAndKeepsInvalidRepliesOutOfState) {
+    auto s = withSupport({0x57});
+    s.bluezName = "WH-1000XM6";
+    CHECK_EQ(s.model(), kModelWhXm6);
+    CHECK(deriveSupported(s).eq_preset);
+    CHECK(!deriveSupported(s).eq_custom);
+    CHECK_EQ(req::getEqValue(s.eqType()), B({0x56, 0x04}));
+    CHECK_EQ(req::setEqPreset(*eqPresetId("clear"), s.eqType()), B({0x58, 0x04, 0x31, 0x00}));
+
+    CHECK(apply1(B({0x57, 0x04, 0x31, 0x0A, 6, 6, 6, 6, 6, 6, 6, 8, 8, 9}), s));
+    CHECK(deriveSupported(s).eq_custom);
+    CHECK((s.eqCustomBands == std::optional<std::vector<int>>({0, 0, 0, 0, 0, 0, 0, 2, 2, 3})));
+    CHECK(!s.clearBass);
+    CHECK(!apply1(B({0x59, 0x04, 0xA0, 0x0A, 6, 6}), s));
+    CHECK(!apply1(B({0x59, 0x04, 0xA0, 0x0A, 6, 6, 6, 6, 6, 6, 6, 8, 8, 13}), s));
+    CHECK_EQ(eqPresetName(*s.eqPresetIdValue), std::string("clear"));
+
+    const std::array<int, kXm6EqBands> gains{-6, 6, -1, 0, 1, 2, 3, 4, 5, 0};
+    CHECK_EQ(req::setXm6EqBands(gains), B({0x58, 0x04, 0xA0, 0x0A, 0, 12, 5, 6, 7, 8, 9, 10, 11, 6}));
 }
 
 TEST(EqValueForPresetOffCarriesBandsFromXm5Capture) {
@@ -1002,6 +1023,10 @@ TEST(ModelKindAndNameFollowContract) {
     CHECK_EQ(s.displayName(), std::string("My XM5"));
     s.alias.clear();
     s.modelName = "WH-1000XM6";
+    CHECK_EQ(s.model(), kModelWhXm6);
+    CHECK_EQ(s.displayName(), std::string("WH-1000XM6"));
+    CHECK_EQ(s.kind(), std::string_view("headphones"));
+    s.modelName = "WH-1000XM4";
     CHECK_EQ(std::string(s.model()), std::string("other"));
     CHECK_EQ(s.displayName(), std::string("Sony headset"));
     CHECK_EQ(std::string(s.kind()), std::string("headphones"));
@@ -1220,14 +1245,15 @@ using Macs = std::vector<std::string>;
 
 } // namespace
 
-TEST(SelectionTakesEveryConnectedWhAndWf) {
+TEST(SelectionTakesAllSupportedConnectedHeadsets) {
     std::vector<BluetoothDeviceInfo> devices = {
         btDevice("AA:BB:CC:DD:EE:02", "WF-1000XM5", true),
         btDevice("AA:BB:CC:DD:EE:01", "WH-1000XM5", true),
         btDevice("AA:BB:CC:DD:EE:03", "WH-1000XM4", true),
         btDevice("AA:BB:CC:DD:EE:04", "Phone", true, false),
+        btDevice("AA:BB:CC:DD:EE:05", "My wh-1000xm6", true),
     };
-    CHECK((pick(devices) == Macs{"AA:BB:CC:DD:EE:02", "AA:BB:CC:DD:EE:01"}));
+    CHECK((pick(devices) == Macs{"AA:BB:CC:DD:EE:02", "AA:BB:CC:DD:EE:01", "AA:BB:CC:DD:EE:05"}));
 }
 
 TEST(SelectionNeverTakesADisconnectedHeadset) {

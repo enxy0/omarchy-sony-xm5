@@ -66,7 +66,7 @@ struct BluezSnapshot {
 };
 
 // Contract 2.2: the paired, connected devices that get a session. Without an
-// allow-list: names containing WH-1000XM5 or WF-1000XM5 (any case). With an
+// allow-list: names containing WH-1000XM5, WF-1000XM5, or WH-1000XM6 (any case). With an
 // allow-list: exactly the listed addresses, whatever their name.
 std::vector<BluetoothDeviceInfo> selectHeadsets(const std::vector<BluetoothDeviceInfo>& devices,
                                                 const std::vector<std::string>& allowList);
