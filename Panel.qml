@@ -349,6 +349,7 @@ Panel {
     property QtObject bar: null
     property string label: ""
     property real value: 0
+    property int limit: Model.EQ_LEVEL_MAX
     property string fontFamily: Style.font.family
 
     signal committed(real value)
@@ -377,8 +378,8 @@ Panel {
       anchors.verticalCenter: parent.verticalCenter
       bar: bandRow.bar
       value: bandRow.value
-      minimum: Model.EQ_LEVEL_MIN
-      maximum: Model.EQ_LEVEL_MAX
+      minimum: -bandRow.limit
+      maximum: bandRow.limit
       step: 1
       integer: true
       tickCount: 3
@@ -1482,18 +1483,15 @@ Panel {
 
               Repeater {
                 id: bandRepeater
-                model: 6
+                model: Model.eqBandCount(root.st)
 
                 BandRow {
                   required property int index
                   width: parent.width
                   bar: root.bar
-                  label: index < 5 ? Model.EQ_BAND_LABELS[index] : "Clear Bass"
-                  value: {
-                    var s = root.st
-                    if (index === 5) return s.clearBass === null ? 0 : s.clearBass
-                    return Array.isArray(s.eqCustomBands) ? s.eqCustomBands[index] : 0
-                  }
+                  label: Model.eqBandLabels(root.st)[index]
+                  limit: Model.eqBandLimit(root.st)
+                  value: Model.eqBandValue(root.st, index) ?? 0
                   foreground: root.foreground
                   fontFamily: root.fontFamily
                   hasCursor: root.hasCursor("eqBands", index)

@@ -40,7 +40,9 @@ std::vector<BluetoothDeviceInfo> selectHeadsets(const std::vector<BluetoothDevic
         std::string name = dev.name;
         std::transform(name.begin(), name.end(), name.begin(),
                        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-        return name.find("wh-1000xm5") != std::string::npos || name.find("wf-1000xm5") != std::string::npos;
+        return name.find("wh-1000xm5") != std::string::npos ||
+               name.find("wf-1000xm5") != std::string::npos ||
+               name.find("wh-1000xm6") != std::string::npos;
     };
     auto allowed = [&](const BluetoothDeviceInfo& dev) {
         return std::any_of(allowList.begin(), allowList.end(), [&](const std::string& mac) {

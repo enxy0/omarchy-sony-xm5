@@ -123,6 +123,7 @@ struct Variants {
 
 inline constexpr std::string_view kModelWh = "wh-1000xm5";
 inline constexpr std::string_view kModelWf = "wf-1000xm5";
+inline constexpr std::string_view kModelWhXm6 = "wh-1000xm6";
 inline constexpr std::string_view kModelOther = "other";
 
 struct HeadphoneState {
@@ -174,7 +175,7 @@ struct HeadphoneState {
     std::optional<uint8_t> ncNoiseAdaptive;
     std::optional<uint8_t> eqPresetIdValue;
     std::optional<uint8_t> eqAvailable;
-    std::optional<std::array<int, 5>> eqCustomBands;
+    std::optional<std::vector<int>> eqCustomBands;
     std::optional<int> clearBass;
     std::optional<bool> dsee;
     std::optional<uint8_t> dseeAvailable;
@@ -199,6 +200,7 @@ struct HeadphoneState {
     std::optional<std::vector<uint8_t>> quickAccessValue;
 
     [[nodiscard]] bool hasFunction(Table table, uint8_t id) const;
+    [[nodiscard]] uint8_t eqType() const;
     [[nodiscard]] const GeneralSettingSlot* settingSlot(std::string_view subject) const;
     [[nodiscard]] const GeneralSettingSlot* multipointSlot() const;
     [[nodiscard]] const GeneralSettingSlot* touchPanelSlot() const;

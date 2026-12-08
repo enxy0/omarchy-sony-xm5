@@ -9,7 +9,7 @@ var LEVEL_UNKNOWN = -1;
 var KIND_HEADPHONES = "headphones";
 var KIND_EARBUDS = "earbuds";
 var KINDS = [KIND_HEADPHONES, KIND_EARBUDS];
-var MODELS = ["wh-1000xm5", "wf-1000xm5", "other"];
+var MODELS = ["wh-1000xm5", "wf-1000xm5", "wh-1000xm6", "other"];
 // Material Design Icons in the Nerd Font, the set the first-party bar
 // widgets use (Audio shows the same headphones glyph for a headphone sink).
 var GLYPH_HEADPHONES = "\u{F02CB}";
@@ -44,7 +44,9 @@ var EQ_PRESETS = [
   EQ_VOCAL, EQ_TREBLE, EQ_BASS, EQ_SPEECH, EQ_CUSTOM
 ];
 var EQ_PRESET_VALUES = EQ_PRESETS.concat(["user1", "user2", "user3", "user4", "user5"]);
+var XM6_EQ_PRESETS = [EQ_OFF, "heavy", "clear", "hard", "soft", EQ_CUSTOM];
 var EQ_BAND_LABELS = ["400 Hz", "1 kHz", "2.5 kHz", "6.3 kHz", "16 kHz"];
+var XM6_EQ_BAND_LABELS = ["31 Hz", "63 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz"];
 var EQ_LEVEL_MIN = -10;
 var EQ_LEVEL_MAX = 10;
 var AMBIENT_MIN = 1;
@@ -449,15 +451,19 @@ function _parseHeadset(parsed, version, lastUpdated) {
   res.ambientSoundLevel = clamp(_firstDefined(parsed.ambient_sound_level, legacy ? parsed.ambient_level : null), AMBIENT_MIN, AMBIENT_MAX, null);
   res.focusOnVoice = _bool(parsed.voice_passthrough);
 
-  res.eqPreset = _enumValue(parsed.eq_preset, EQ_PRESET_VALUES.concat([EQ_UNKNOWN]));
-  res.eqPresets = _enumList(parsed.eq_presets, EQ_PRESET_VALUES);
+  var tenBands = isTenBandEq(res);
+  var presets = tenBands ? XM6_EQ_PRESETS : EQ_PRESET_VALUES;
+  res.eqPreset = _enumValue(parsed.eq_preset, presets.concat([EQ_UNKNOWN]));
+  res.eqPresets = _enumList(parsed.eq_presets, presets);
   var rawBands = _firstDefined(parsed.eq_custom_bands, legacy ? parsed.eq_bands : null);
-  if (Array.isArray(rawBands)) {
+  if (Array.isArray(rawBands) && (!tenBands || rawBands.length === XM6_EQ_BAND_LABELS.length)) {
     var bands = [];
-    for (var i = 0; i < 5; i++) bands.push(clamp(rawBands[i], EQ_LEVEL_MIN, EQ_LEVEL_MAX, 0));
+    var count = tenBands ? XM6_EQ_BAND_LABELS.length : EQ_BAND_LABELS.length;
+    var limit = eqBandLimit(res);
+    for (var i = 0; i < count; i++) bands.push(clamp(rawBands[i], -limit, limit, 0));
     res.eqCustomBands = bands;
   }
-  res.clearBass = clamp(parsed.clear_bass, EQ_LEVEL_MIN, EQ_LEVEL_MAX, null);
+  if (!tenBands) res.clearBass = clamp(parsed.clear_bass, EQ_LEVEL_MIN, EQ_LEVEL_MAX, null);
 
   res.dseeExtreme = _bool(_firstDefined(parsed.dsee_extreme, legacy ? parsed.dsee : null));
   res.connectionQuality = _enumValue(parsed.connection_quality, CONNECTION_QUALITY_OPTIONS.concat(["other"]));
@@ -600,6 +606,7 @@ function headsetLabel(h) {
   if (h && h.modelName) return h.modelName;
   if (h && h.model === "wf-1000xm5") return "WF-1000XM5";
   if (h && h.model === "wh-1000xm5") return "WH-1000XM5";
+  if (h && h.model === "wh-1000xm6") return "WH-1000XM6";
   return "Sony headset";
 }
 
@@ -676,9 +683,35 @@ function sectionVisible(status, section) {
 // Option lists
 // ---------------------------------------------------------------------------
 
+function isTenBandEq(status) {
+  return !!status && status.model === "wh-1000xm6";
+}
+
+function eqBandLimit(status) {
+  return isTenBandEq(status) ? 6 : EQ_LEVEL_MAX;
+}
+
+function eqBandLabels(status) {
+  return isTenBandEq(status) ? XM6_EQ_BAND_LABELS : EQ_BAND_LABELS.concat(["Clear Bass"]);
+}
+
+function eqBandCount(status) {
+  return isTenBandEq(status) ? XM6_EQ_BAND_LABELS.length : EQ_BAND_LABELS.length + 1;
+}
+
+function eqBandValue(status, index) {
+  if (!Array.isArray(status.eqCustomBands)) return null;
+  if (!isTenBandEq(status) && index === EQ_BAND_LABELS.length) return status.clearBass;
+  return index < status.eqCustomBands.length ? status.eqCustomBands[index] : null;
+}
+
+function eqValuesKnown(status) {
+  return Array.isArray(status.eqCustomBands) && (isTenBandEq(status) || typeof status.clearBass === "number");
+}
+
 function eqPresetOptions(status) {
   var list = status && Array.isArray(status.eqPresets) ? status.eqPresets : null;
-  return list && list.length > 0 ? list.slice() : EQ_PRESETS.slice();
+  return list && list.length > 0 ? list.slice() : (isTenBandEq(status) ? XM6_EQ_PRESETS : EQ_PRESETS).slice();
 }
 
 // ui-spec 7.1: without a list, offer the timed values and keep
@@ -799,25 +832,28 @@ function _intSpec(feature, verb, field, value, min, max) {
   return { feature: feature, args: [verb, String(n)], pending: pending };
 }
 
-function _eqCustomSpec(bands, clearBass) {
+function _eqCustomSpec(status, bands, clearBass) {
   var bad = { feature: "eq_custom", error: "Value out of range" };
-  if (!Array.isArray(bands) || bands.length !== 5) return bad;
+  var tenBands = isTenBandEq(status);
+  var count = tenBands ? XM6_EQ_BAND_LABELS.length : EQ_BAND_LABELS.length;
+  if (!Array.isArray(bands) || bands.length !== count) return bad;
+  var limit = eqBandLimit(status);
   var out = [];
-  for (var i = 0; i < 5; i++) {
-    var b = _int(bands[i], EQ_LEVEL_MIN, EQ_LEVEL_MAX);
+  var args = ["eq", tenBands ? "bands" : "custom"];
+  for (var i = 0; i < count; i++) {
+    var b = _int(bands[i], -limit, limit);
     if (b === null) return bad;
     out.push(b);
+    args.push(String(b));
   }
-  var cb = _int(clearBass, EQ_LEVEL_MIN, EQ_LEVEL_MAX);
-  if (cb === null) return bad;
-  var args = ["eq", "custom"];
-  for (var j = 0; j < 5; j++) args.push(String(out[j]));
-  args.push(String(cb));
-  return {
-    feature: "eq_custom",
-    args: args,
-    pending: { eqPreset: EQ_CUSTOM, eqCustomBands: out, clearBass: cb }
-  };
+  var pending = { eqPreset: EQ_CUSTOM, eqCustomBands: out };
+  if (!tenBands) {
+    var cb = _int(clearBass, EQ_LEVEL_MIN, EQ_LEVEL_MAX);
+    if (cb === null) return bad;
+    args.push(String(cb));
+    pending.clearBass = cb;
+  }
+  return { feature: "eq_custom", args: args, pending: pending };
 }
 
 function _stcConfigSpec(sensitivity, timeout) {
@@ -846,26 +882,27 @@ function _commandSpec(action, value, status) {
     // With known custom values, the Custom chip sends the full form so the
     // headset gets exactly what the panel shows (and a v1 daemon accepts it).
     if (value === EQ_CUSTOM && eqPresetOptions(status).indexOf(EQ_CUSTOM) !== -1 &&
-        Array.isArray(status.eqCustomBands) && status.clearBass !== null && status.supported.eq_custom === true) {
-      var full = _eqCustomSpec(status.eqCustomBands, status.clearBass);
+        eqValuesKnown(status) && status.supported.eq_custom === true) {
+      var full = _eqCustomSpec(status, status.eqCustomBands, status.clearBass);
       full.feature = "eq_preset";
       return full;
     }
     return _enumSpec("eq_preset", "eq", "eqPreset", value, eqPresetOptions(status));
   case "eqCustom":
-    return _eqCustomSpec(value ? value.bands : null, value ? value.clearBass : null);
+    return _eqCustomSpec(status, value ? value.bands : null, value ? value.clearBass : null);
   case "eqBand": {
-    // value: { index: 0..4 band, 5 = Clear Bass; level }
-    if (!Array.isArray(status.eqCustomBands) || status.clearBass === null) {
+    if (!eqValuesKnown(status)) {
       return { feature: "eq_custom", error: "Custom EQ values are not known yet" };
     }
     var index = value ? value.index : -1;
-    if (_int(index, 0, 5) === null) return { feature: "eq_custom", error: "Value out of range" };
+    if (_int(index, 0, eqBandCount(status) - 1) === null) {
+      return { feature: "eq_custom", error: "Value out of range" };
+    }
     var bands = status.eqCustomBands.slice();
     var cb = status.clearBass;
-    if (index === 5) cb = value.level;
+    if (index === bands.length) cb = value.level;
     else bands[index] = value.level;
-    return _eqCustomSpec(bands, cb);
+    return _eqCustomSpec(status, bands, cb);
   }
   case "dsee":
     return _boolSpec("dsee", "dsee", "dseeExtreme", value);
@@ -1131,6 +1168,10 @@ function eqPresetName(preset) {
     case EQ_TREBLE: return "Treble Boost";
     case EQ_BASS: return "Bass Boost";
     case EQ_SPEECH: return "Speech";
+    case "heavy": return "Heavy";
+    case "clear": return "Clear";
+    case "hard": return "Hard";
+    case "soft": return "Soft";
     case EQ_CUSTOM: return "Custom";
     default:
       if (/^user[1-5]$/.test(String(preset))) return "User " + String(preset).charAt(4);
@@ -1743,7 +1784,7 @@ var TARGETS = {
   dsee: { kind: "single", section: "sound", feature: "dsee", field: "dseeExtreme", action: "dsee", toggle: true },
   connectionQuality: { kind: "walk", section: "sound", feature: "connection_quality", field: "connectionQuality", action: "connectionQuality" },
   customEq: { kind: "collapse", section: "customEq" },
-  eqBands: { kind: "rows", section: "customEq", feature: "eq_custom", field: "eqCustomBands", extra: "clearBass", action: "eqBand" },
+  eqBands: { kind: "rows", section: "customEq", feature: "eq_custom", field: "eqCustomBands", action: "eqBand" },
   speakToChatHeader: { kind: "collapse", section: "speakToChat" },
   speakToChat: { kind: "single", section: "speakToChat", feature: "speak_to_chat", field: "speakToChat", action: "speakToChat", toggle: true },
   stcSensitivity: { kind: "walk", section: "speakToChat", feature: "speak_to_chat", field: "stcSensitivity", extra: "stcTimeout", action: "stcSensitivity", v2: true },
@@ -1787,6 +1828,7 @@ function targetState(status, id) {
   if (t.v2 && status.schemaVersion < 2) return STATE_HIDDEN;
   var state = controlState(status, t.feature, status[t.field]);
   if (state === STATE_ENABLED && t.extra && (status[t.extra] === null || status[t.extra] === undefined)) return STATE_DISABLED;
+  if (state === STATE_ENABLED && id === "eqBands" && !eqValuesKnown(status)) return STATE_DISABLED;
   return state;
 }
 
@@ -1842,7 +1884,7 @@ function targetChoices(status, id) {
 function _targetCount(status, id) {
   var t = TARGETS[id];
   if (t.kind === "walk" || t.kind === "grid") return targetOptions(status, id).length;
-  if (id === "eqBands") return 6;
+  if (id === "eqBands") return eqBandCount(status);
   if (id === "devices") return Array.isArray(status.devices) ? status.devices.length : 0;
   return 1;
 }
@@ -1912,9 +1954,9 @@ function adjustedValue(status, id, index, delta) {
   case "voiceGuidanceVolume":
     return step(status.voiceGuidanceVolume, GUIDANCE_VOLUME_MIN, GUIDANCE_VOLUME_MAX);
   case "eqBands": {
-    if (!Array.isArray(status.eqCustomBands) || status.clearBass === null) return null;
-    var cur = index === 5 ? status.clearBass : status.eqCustomBands[index];
-    var next = step(cur, EQ_LEVEL_MIN, EQ_LEVEL_MAX);
+    if (!eqValuesKnown(status)) return null;
+    var limit = eqBandLimit(status);
+    var next = step(eqBandValue(status, index), -limit, limit);
     return next === null ? null : { index: index, level: next };
   }
   default:

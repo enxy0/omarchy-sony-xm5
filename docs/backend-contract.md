@@ -213,8 +213,8 @@ An option list (`eq_presets`, `button_functions`, `*_options`) is never
 | Key | Type | Allowed values | v2 | Notes |
 |---|---|---|---|---|
 | `id` | string | Bluetooth address | new | Key of the entry. The selector, the widget's tab key, and the value of `primary` |
-| `model` | string | `wh-1000xm5`, `wf-1000xm5`, `other` | new | From the MODEL_NAME reply, compared case-insensitively. Before that reply, from the BlueZ name (section 2.2). `other` = any other model (only with `--device`). Never `null` |
-| `kind` | string | `headphones`, `earbuds` | new | `wh-1000xm5` → `headphones`; `wf-1000xm5` → `earbuds`; `other` → `earbuds` when `supported.battery_lr` is `true`, else `headphones`. Never `null`. Drives the icon |
+| `model` | string | `wh-1000xm5`, `wf-1000xm5`, `wh-1000xm6`, `other` | new | From the MODEL_NAME reply, compared case-insensitively. Before that reply, from the BlueZ name (section 2.2). `other` = any other model (only with `--device`). Never `null` |
+| `kind` | string | `headphones`, `earbuds` | new | `wh-1000xm5` and `wh-1000xm6` → `headphones`; `wf-1000xm5` → `earbuds`; `other` → `earbuds` when `supported.battery_lr` is `true`, else `headphones`. Never `null`. Drives the icon |
 | `connected_since` | int | Unix seconds | new | Time the handshake of this session answered. Used for `primary` |
 | `device_name` | string | any | changed | Name to show: the BlueZ alias; when BlueZ has none, `"WH-1000XM5"` or `"WF-1000XM5"` by `model`, else `"Sony headset"`. Never `null` |
 | `address` | string | Bluetooth address | changed | Same value as `id`. Never `null` in v3 |
@@ -279,6 +279,12 @@ other charging status, and a case level 0, are written as 0.
 | `eq_presets` | array of string \| null | values of `eq_preset` except `unknown` | same | Presets the headset accepts, in the headset's order. `null` = list not read; then use `off, bright, excited, mellow, relaxed, vocal, treble, bass, speech, custom` |
 | `eq_custom_bands` | array of 5 int \| null | each -10..10 | same | Band levels at 400 Hz, 1 kHz, 2.5 kHz, 6.3 kHz, 16 kHz of the **active** preset, as the headset last reported them. For `custom` these are the custom values; for any other preset they are that preset's curve. `null` until reported once |
 | `clear_bass` | int \| null | -10..10 | same | Clear Bass of the active preset; same rule as `eq_custom_bands` |
+
+For `wh-1000xm6`, the presets are `off`, `heavy`, `clear`, `hard`, `soft`, and
+`custom`. The status document keeps the same keys. `eq_custom_bands` contains ten
+gains in the range -6..6 and `clear_bass` is null. Use `eq bands` followed by ten
+signed integers to select the custom curve. In frequency order the bands are
+31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, and 16000 Hz.
 
 **Sound and DSEE**
 

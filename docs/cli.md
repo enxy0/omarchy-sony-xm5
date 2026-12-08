@@ -4,14 +4,15 @@
 sony-ctl [-s <socket>] [-H <headset>] <verb> [args...]
 ```
 
-`-H` takes a Bluetooth address or a model (`wh-1000xm5`, `wf-1000xm5`).
+`-H` takes a Bluetooth address or a model (`wh-1000xm5`, `wf-1000xm5`, `wh-1000xm6`).
 Without it, the command goes to the headset the bar icon shows.
 
 ```bash
 sony-ctl status                      # every headset as one JSON line
 sony-ctl noise anc
 sony-ctl -H wf-1000xm5 ambient-level 12
-sony-ctl eq custom 2 1 0 2 3 1       # 5 bands and Clear Bass, -10..10
+sony-ctl eq custom 2 1 0 2 3 1       # XM5: 5 bands and Clear Bass, -10..10
+sony-ctl -H wh-1000xm6 eq bands 0 0 0 0 0 0 0 2 2 3
 ```
 
 | Verb | Arguments |
@@ -21,7 +22,9 @@ sony-ctl eq custom 2 1 0 2 3 1       # 5 bands and Clear Bass, -10..10
 | `ambient-level` | `1`..`20` (also switches to ambient sound) |
 | `focus-voice` | `on`, `off` |
 | `eq` | a preset: `off`, `bright`, `excited`, `mellow`, `relaxed`, `vocal`, `treble`, `bass`, `speech`, `custom`, `user1`, `user2` |
-| `eq custom` | `<400Hz> <1k> <2.5k> <6.3k> <16k> <clear_bass>`, each `-10`..`10` |
+| `eq custom` | XM5: `<400Hz> <1k> <2.5k> <6.3k> <16k> <clear_bass>`, each `-10`..`10` |
+| `eq <preset>` | WH-1000XM6: `off`, `heavy`, `clear`, `hard`, `soft`, `custom` |
+| `eq bands` | WH-1000XM6: ten gains from 31 Hz to 16 kHz, each `-6`..`6` |
 | `dsee` | `on`, `off` |
 | `speak-to-chat` | `on`, `off` |
 | `speak-to-chat-config` | `auto`, `high` or `low`, then `short`, `standard`, `long` or `off` |

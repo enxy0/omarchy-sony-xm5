@@ -1,4 +1,5 @@
 #include "Commands.hpp"
+#include "MDRProtocol.hpp"
 
 #include <algorithm>
 #include <cctype>
@@ -63,6 +64,7 @@ constexpr VerbSpec kVerbs[] = {
 };
 
 constexpr std::string_view kEqCustomUsage = "eq custom <b1> <b2> <b3> <b4> <b5> <clear_bass>";
+constexpr std::string_view kEqBandsUsage = "eq bands <b1> <b2> <b3> <b4> <b5> <b6> <b7> <b8> <b9> <b10>";
 
 const VerbSpec* findVerb(const std::string& name) {
     for (const auto& spec : kVerbs) {
@@ -258,20 +260,24 @@ ParseResult parse(const std::vector<std::string>& allTokens, bool allowTestVerbs
     }
 
     case Verb::Eq: {
-        if (argc >= 2 && word(1) == "custom") {
+        if (argc >= 2 && oneOf(word(1), {"custom", "bands"})) {
             c.verb = Verb::EqCustom;
-            if (argc != 7) return usageError(kEqCustomUsage);
-            c.args.emplace_back("custom");
-            for (size_t i = 2; i <= 7; ++i) {
+            const bool tenBands = word(1) == "bands";
+            const size_t values = tenBands ? protocol::kXm6EqBands : 6;
+            const int limit = tenBands ? protocol::kXm6EqMaxGain : 10;
+            const auto expected = tenBands ? kEqBandsUsage : kEqCustomUsage;
+            if (argc != values + 1) return usageError(expected);
+            c.args.push_back(word(1));
+            for (size_t i = 2; i < tokens.size(); ++i) {
                 auto v = parseInt(tokens[i]);
-                if (!v || *v < -10 || *v > 10) return usageError(kEqCustomUsage);
+                if (!v || *v < -limit || *v > limit) return usageError(expected);
                 c.numbers.push_back(*v);
                 c.args.push_back(std::to_string(*v));
             }
             return ParseResult{c, {}};
         }
         return single({"off", "bright", "excited", "mellow", "relaxed", "vocal", "treble", "bass", "speech",
-                       "custom", "user1", "user2", "user3", "user4", "user5"});
+                       "heavy", "clear", "hard", "soft", "custom", "user1", "user2", "user3", "user4", "user5"});
     }
 
     case Verb::Source: {

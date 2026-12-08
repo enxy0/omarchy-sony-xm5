@@ -265,7 +265,7 @@ void HeadsetSession::planCapabilities() {
         state_.hasFunction(Table::T1, fn1::ASSIGNABLE_SETTING_WITH_LIMITATION)) {
         queueRead(Table::T1, req::getAssignableCapability(state_.variants.assignableType));
     }
-    if (state_.hasFunction(Table::T1, fn1::PRESET_EQ)) {
+    if (state_.eqType() == 0x00 && state_.hasFunction(Table::T1, fn1::PRESET_EQ)) {
         queueRead(Table::T1, req::getEqCapability());
     }
     if (state_.hasFunction(Table::T1, fn1::QUICK_ACCESS)) {
@@ -312,8 +312,8 @@ void HeadsetSession::queueValueReads() {
         queueRead(Table::T1, req::getSpeakToChatConfig());
     }
     if (sup.eq_preset) {
-        queueRead(Table::T1, req::getEqStatus());
-        queueRead(Table::T1, req::getEqValue());
+        if (state_.eqType() == 0x00) queueRead(Table::T1, req::getEqStatus());
+        queueRead(Table::T1, req::getEqValue(state_.eqType()));
     }
     if (sup.connection_quality) queueRead(Table::T1, req::getConnectionQuality(v.connectionQualityType));
     if (sup.dsee) {
@@ -555,8 +555,18 @@ void HeadsetSession::execute(const cmd::Command& command, Reply done, Clock::tim
 
     switch (command.verb) {
     case Verb::Eq: {
-        auto presets = state_.eqPresetNames();
-        if (presets && !contains(*presets, arg)) { unsupportedValue(arg); return; }
+        const auto preset = *eqPresetId(arg);
+        const bool xm6Preset = preset >= 0x30 && preset <= 0x33;
+        const auto presets = state_.eqPresetNames();
+        if ((xm6Preset && state_.eqType() != kXm6EqType) || (presets && !contains(*presets, arg))) {
+            unsupportedValue(arg);
+            return;
+        }
+        break;
+    }
+    case Verb::EqCustom: {
+        const size_t values = state_.eqType() == kXm6EqType ? kXm6EqBands : 6;
+        if (command.numbers.size() != values) { unsupportedValue(arg); return; }
         break;
     }
     case Verb::AutoPowerOff:
@@ -635,13 +645,19 @@ void HeadsetSession::runSetter(const cmd::Command& c, Reply done) {
         return;
     }
     case Verb::Eq:
-        submitCommand(Table::T1, req::setEqPreset(*eqPresetId(arg)), std::move(done),
-                      [this] { submitBackground(Table::T1, req::getEqValue()); });
+        submitCommand(Table::T1, req::setEqPreset(*eqPresetId(arg), state_.eqType()), std::move(done),
+                      [this] { submitBackground(Table::T1, req::getEqValue(state_.eqType())); });
         return;
     case Verb::EqCustom: {
-        std::array<int, 5> bands{c.numbers[0], c.numbers[1], c.numbers[2], c.numbers[3], c.numbers[4]};
-        submitCommand(Table::T1, req::setEqCustom(bands, c.numbers[5]), std::move(done),
-                      [this] { submitBackground(Table::T1, req::getEqValue()); });
+        Bytes request;
+        if (state_.eqType() == kXm6EqType) {
+            request = req::setXm6EqBands(std::span<const int, kXm6EqBands>(c.numbers.data(), kXm6EqBands));
+        } else {
+            std::array<int, 5> bands{c.numbers[0], c.numbers[1], c.numbers[2], c.numbers[3], c.numbers[4]};
+            request = req::setEqCustom(bands, c.numbers[5]);
+        }
+        submitCommand(Table::T1, std::move(request), std::move(done),
+                      [this] { submitBackground(Table::T1, req::getEqValue(state_.eqType())); });
         return;
     }
     case Verb::Dsee:

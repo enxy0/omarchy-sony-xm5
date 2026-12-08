@@ -346,14 +346,22 @@ Bytes setSpeakToChatConfig(uint8_t sensitivity, uint8_t timeout) { return {0xFC,
 
 Bytes getEqCapability() { return {0x50, 0x00, 0x01}; }
 Bytes getEqStatus() { return {0x52, 0x00}; }
-Bytes getEqValue() { return {0x56, 0x00}; }
-Bytes setEqPreset(uint8_t presetId) { return {0x58, 0x00, presetId, 0x00}; }
+Bytes getEqValue(uint8_t type) { return {0x56, type}; }
+Bytes setEqPreset(uint8_t presetId, uint8_t type) { return {0x58, type, presetId, 0x00}; }
 Bytes setEqCustom(const std::array<int, 5>& bands, int clearBass) {
     return {0x58, 0x00, 0xA0, 0x06,
             clampToByte(clearBass, -10, 10, 10),
             clampToByte(bands[0], -10, 10, 10), clampToByte(bands[1], -10, 10, 10),
             clampToByte(bands[2], -10, 10, 10), clampToByte(bands[3], -10, 10, 10),
             clampToByte(bands[4], -10, 10, 10)};
+}
+
+Bytes setXm6EqBands(std::span<const int, kXm6EqBands> bands) {
+    Bytes payload{0x58, kXm6EqType, 0xA0, kXm6EqBands};
+    for (int band : bands) {
+        payload.push_back(clampToByte(band, -kXm6EqMaxGain, kXm6EqMaxGain, kXm6EqMaxGain));
+    }
+    return payload;
 }
 
 Bytes getConnectionModeCapability() { return {0xE0, 0x05}; }
@@ -417,6 +425,7 @@ struct NamedValue {
 constexpr NamedValue kEqPresets[] = {
     {0x00, "off"}, {0x10, "bright"}, {0x11, "excited"}, {0x12, "mellow"}, {0x13, "relaxed"},
     {0x14, "vocal"}, {0x15, "treble"}, {0x16, "bass"}, {0x17, "speech"}, {0xA0, "custom"},
+    {0x30, "heavy"}, {0x31, "clear"}, {0x32, "hard"}, {0x33, "soft"},
     {0xA1, "user1"}, {0xA2, "user2"}, {0xA3, "user3"}, {0xA4, "user4"}, {0xA5, "user5"},
 };
 

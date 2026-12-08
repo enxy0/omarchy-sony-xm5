@@ -57,7 +57,7 @@ Remove: `systemctl --user disable --now sony-headphones.service`, then
 ## Which headsets the daemon uses
 
 The daemon takes every connected headset whose Bluetooth name contains
-`WH-1000XM5` or `WF-1000XM5`. It never connects a headset itself: connect it
+`WH-1000XM5`, `WF-1000XM5`, or `WH-1000XM6`. It never connects a headset itself: connect it
 as usual and the daemon picks it up within a few seconds. To limit it to
 specific headsets, pass `--device <MAC>` (once per headset) in a systemd
 drop-in for `sony-headphones.service` that overrides `ExecStart`.
@@ -79,5 +79,5 @@ status.json  ◄─── writes ───  sony-headphones-daemon
                                       │
                           Bluetooth RFCOMM, MDR v2
                                       ▼
-                           WH-1000XM5, WF-1000XM5
+                     WH-1000XM5, WF-1000XM5, WH-1000XM6
 ```

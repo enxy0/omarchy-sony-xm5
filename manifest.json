@@ -5,7 +5,7 @@
   "version": "1.0.0",
   "author": "Nikita Bushuev",
   "license": "MIT",
-  "description": "Sony WH-1000XM5 and WF-1000XM5 manager",
+  "description": "Sony WH-1000XM5, WF-1000XM5, and WH-1000XM6 manager",
   "kinds": [
     "bar-widget"
   ],
@@ -14,7 +14,7 @@
   },
   "barWidget": {
     "displayName": "Sony XM5",
-    "description": "Sony WH-1000XM5 and WF-1000XM5 manager",
+    "description": "Sony WH-1000XM5, WF-1000XM5, and WH-1000XM6 manager",
     "category": "Audio",
     "allowMultiple": false,
     "defaultSection": "right"

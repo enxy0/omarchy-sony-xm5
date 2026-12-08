@@ -49,7 +49,7 @@ struct DaemonOptions {
 
 void printHelp(const char* progName) {
     std::cout << "Usage: " << progName << " [OPTIONS]\n\n"
-              << "Headless background daemon managing Sony WH-1000XM5 and WF-1000XM5 headsets on Linux.\n\n"
+              << "Headless background daemon managing Sony WH-1000XM5, WF-1000XM5, and WH-1000XM6 headsets on Linux.\n\n"
               << "Options:\n"
               << "  -h, --help               Display this help message and exit\n"
               << "  -v, --version            Display version information and exit\n"

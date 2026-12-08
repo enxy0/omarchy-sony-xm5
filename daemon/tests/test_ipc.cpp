@@ -72,6 +72,8 @@ TEST(UsageTextsMatchContractTable) {
         {"eq custom 1 2 3", "eq custom <b1> <b2> <b3> <b4> <b5> <clear_bass>"},
         {"eq custom 1 2 3 4 5 11", "eq custom <b1> <b2> <b3> <b4> <b5> <clear_bass>"},
         {"eq custom 1 2 3 4 5 6 7", "eq custom <b1> <b2> <b3> <b4> <b5> <clear_bass>"},
+        {"eq bands 0 0 0 0 0 0 0 0 0", "eq bands <b1> <b2> <b3> <b4> <b5> <b6> <b7> <b8> <b9> <b10>"},
+        {"eq bands 0 0 0 0 0 0 0 0 0 7", "eq bands <b1> <b2> <b3> <b4> <b5> <b6> <b7> <b8> <b9> <b10>"},
         {"dsee fast", "dsee on|off"},
         {"speak-to-chat", "speak-to-chat on|off"},
         {"speak-to-chat-config auto", "speak-to-chat-config <sensitivity> <timeout>"},
@@ -113,6 +115,7 @@ TEST(ValidCommandsAreNormalized) {
     CHECK_EQ(reply("ambient-level 20"), std::string("CMD ambient-level 20"));
     CHECK_EQ(reply("eq USER5"), std::string("CMD eq user5"));
     CHECK_EQ(reply("eq custom -10 10 0 0 0 -10"), std::string("CMD eq custom -10 10 0 0 0 -10"));
+    CHECK_EQ(reply("eq bands -6 6 0 0 0 0 0 0 0 0"), std::string("CMD eq bands -6 6 0 0 0 0 0 0 0 0"));
     CHECK_EQ(reply("ear-detection ON"), std::string("CMD ear-detect on"));
     CHECK_EQ(reply("voice-guidance-volume -2"), std::string("CMD voice-guidance-volume -2"));
     CHECK_EQ(reply("volume 0"), std::string("CMD volume 0"));

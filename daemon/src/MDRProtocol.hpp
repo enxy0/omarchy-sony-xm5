@@ -76,6 +76,7 @@ inline constexpr uint8_t BATTERY_LEVEL_WITH_THRESHOLD = 0x28;
 inline constexpr uint8_t LR_BATTERY_LEVEL_WITH_THRESHOLD = 0x29;
 inline constexpr uint8_t CRADLE_BATTERY_LEVEL_WITH_THRESHOLD = 0x2A;
 inline constexpr uint8_t PRESET_EQ = 0x50;
+inline constexpr uint8_t PRESET_EQ_AND_ERRORCODE = 0x57;
 inline constexpr uint8_t NC_ASM_AUTO = 0x68;
 inline constexpr uint8_t AMBIENT_SOUND_CONTROL_MODE_SELECT = 0x69;
 inline constexpr uint8_t NC_ASM_DUAL = 0x6B;
@@ -127,6 +128,10 @@ struct NcAsmParams {
     uint8_t noiseAdaptive{0x00};
 };
 
+inline constexpr uint8_t kXm6EqType = 0x04;
+inline constexpr size_t kXm6EqBands = 10;
+inline constexpr int kXm6EqMaxGain = 6;
+
 namespace req {
 Bytes getProtocolInfo();
 Bytes getCapabilityInfo();
@@ -158,9 +163,10 @@ Bytes getSpeakToChatConfig();
 Bytes setSpeakToChatConfig(uint8_t sensitivity, uint8_t timeout);
 Bytes getEqCapability();
 Bytes getEqStatus();
-Bytes getEqValue();
-Bytes setEqPreset(uint8_t presetId);
+Bytes getEqValue(uint8_t type = 0x00);
+Bytes setEqPreset(uint8_t presetId, uint8_t type = 0x00);
 Bytes setEqCustom(const std::array<int, 5>& bands, int clearBass);
+Bytes setXm6EqBands(std::span<const int, kXm6EqBands> bands);
 Bytes getConnectionModeCapability();
 Bytes getConnectionModeStatus();
 Bytes getConnectionQuality(uint8_t type);

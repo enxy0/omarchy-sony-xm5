@@ -2,9 +2,9 @@
 
 English | [Русский](README.ru.md)
 
-Control Sony WH-1000XM5 headphones and WF-1000XM5 earbuds from the
-[Omarchy](https://omarchy.org) bar: battery, noise cancelling, equalizer and
-the other settings the Sony phone app has. No phone needed.
+Control Sony WH-1000XM5 and WH-1000XM6 headphones and WF-1000XM5 earbuds
+from the [Omarchy](https://omarchy.org) bar. See the battery and codec and
+adjust noise cancelling, the equalizer, and other supported settings.
 
 | WH-1000XM5 | WF-1000XM5 |
 |---|---|
@@ -39,7 +39,7 @@ More on setup, removal and the Arch package: [docs/install.md](docs/install.md).
 
 - **Left click** the icon to open the panel, **right click** to switch noise
   cancelling, ambient sound and off.
-- With both models connected, the panel has a tab for each, and the icon
+- With multiple headsets connected, the panel has a tab for each, and the icon
   shows the one playing from this computer.
 - The panel works from the keyboard: `j` `k` move, `h` `l` change, `Enter`
   selects, `[` `]` switch headsets, `Esc` closes.
@@ -65,8 +65,11 @@ the audio source, codec and battery (left, right and case for the earbuds).
 WH-1000XM5 only: connection priority, NC/AMB button, touch panel, Quick Access.
 WF-1000XM5 only: touch function per earbud, hearing your own voice in calls.
 
-Every setting was tested on a WH-1000XM5 (firmware 2.5.1) and a WF-1000XM5
-(firmware 6.1.0). The panel shows only what the connected headset supports.
+Every XM5 setting was tested on a WH-1000XM5 (firmware 2.5.1) and a WF-1000XM5
+(firmware 6.1.0). The WH-1000XM6 has its own presets and ten-band equalizer.
+Hardware verification on firmware 3.0.0 covered automatic discovery, battery,
+codec, noise mode, preset changes, and editing the custom curve. The panel shows
+controls according to the connected headset's capabilities.
 
 ## More
 
